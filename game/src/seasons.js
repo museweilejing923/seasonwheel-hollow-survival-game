@@ -69,7 +69,7 @@ export const SEASONS = [
     icon: '❄',
     dawnBanner: 'Winter — short days, long wolf nights',
     forecast: 'Tomorrow: Spring — hold on, the wheel is turning',
-    objective: 'Stay by the fire after dark. Wolves circle the light.',
+    objective: 'Stay by the fire after dark. Wolves circle the light. On Day 8, the Hollow Bear comes at dusk.',
     threat: 'wolf',
     daylight: 0.44,
     palette: {
@@ -141,6 +141,7 @@ export function applySeasonVitals(player, season, timeOfDay, shelter, dt) {
   let warmthRate = season.warmthRate;
   if (season.id === 'summer') warmthRate *= sun > 0.7 ? 1.25 : 0.25;
   if (season.id === 'winter') warmthRate *= sun > 0.5 ? 0.75 : 1.15;
+  if (player.hasCloak && warmthRate < 0) warmthRate *= 0.5;
   if (shelter.pond && player.warmth > 60) warmthRate = -5;
   else if (shelter.fire) warmthRate = player.warmth < 72 ? VITALS.fireWarmth : -0.8;
   else if (shelter.insulated) warmthRate = player.warmth < 70 ? VITALS.insulatedWarmth : -0.5;

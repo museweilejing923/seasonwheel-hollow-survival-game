@@ -269,12 +269,12 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
+  gap: 5px;
   padding: var(--panel-pad);
 }
 
 .slot {
-  width: 62px;
+  width: 56px;
   padding: 5px 4px 4px;
   border-radius: var(--radius-inner);
   background: rgba(255, 255, 255, 0.06);

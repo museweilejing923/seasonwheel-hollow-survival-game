@@ -6,11 +6,11 @@ import { BEST_KEY, DAY_SECONDS, FOODS, ITEM_ORDER, PLAYER, STEP, TILE, VIEW, VIT
 import { mulberry32, clamp, dist } from './random.js';
 import { applySeasonVitals, isNight, seasonForDay, yearForDay } from './seasons.js';
 import {
-  burnFires, canPlaceAt, createWorld, lightRadiusAt, nearestNode, nearestStructure,
+  burnFires, canPlaceAt, createWorld, growGardens, lightRadiusAt, nearestNode, nearestStructure,
   placeStructure, regrowAtDawn, shelterAt, strikeNode,
 } from './world.js';
 import { createPlayer, looseBees, movePlayer, scheduleThreats, swingAt, updateEnemies } from './entities.js';
-import { canAfford, craftInHand, payCost, recipeBlocker, recipeById, storeFoodInBasket, takeFoodFromBasket } from './craft.js';
+import { BASKET_FOODS, canAfford, craftInHand, payCost, recipeBlocker, recipeById, storeFoodInBasket, takeFoodFromBasket } from './craft.js';
 import { drawGame } from './render.js';
 import { buildCraftPanel, buildHotbar, drawMinimap, isCraftPanelOpen, refreshHud, setCraftPanelOpen, setScreen, showBanner, showToast } from './hud.js';
 import { bindInput, createIntent } from './input.js';
@@ -115,12 +115,13 @@ export function stepGame(game, stepIntent) {
   const threatBanner = scheduleThreats(game);
   if (threatBanner) {
     showBanner(threatBanner, true);
-    if (threatBanner.includes('bear')) sfxBear();
+    if (threatBanner.toLowerCase().includes('bear')) sfxBear();
     if (threatBanner.includes('Wolves')) sfxWolf();
     if (threatBanner.includes('bee') || threatBanner.includes('Wasps')) sfxSting();
   }
   updateEnemies(game, STEP);
   processEvents(game);
+  growGardens(game.world, game.season, STEP);
   const shelter = shelterAt(game.world, game.player);
   game.shelter = shelter;
   applySeasonVitals(game.player, game.season, game.timeOfDay, shelter, STEP);
@@ -178,7 +179,13 @@ function processEvents(game) {
   for (const event of game.events) {
     if (event.type === 'kill') {
       game.stats.kills += 1;
-      addPopup(game, event.x, event.y - 16, 'Driven off!', '#b7e6a3');
+      if (event.kind === 'hollowbear') {
+        showBanner('The Hollow Bear is defeated — the hollow is yours!', true);
+        addPopup(game, event.x, event.y - 24, 'Hollow Bear defeated!', '#ffe9a3');
+        sfxWin();
+      } else {
+        addPopup(game, event.x, event.y - 16, 'Driven off!', '#b7e6a3');
+      }
     } else if (event.type === 'sting') {
       sfxSting();
       sfxHurt();
@@ -241,7 +248,7 @@ export function eatSelected(game) {
   const item = ITEM_ORDER[game.selectedSlot];
   const food = FOODS[item];
   if (!food || player.inventory[item] <= 0) {
-    showToast(food ? `No ${food.label.toLowerCase()} left — gather some` : 'Pick a food slot (4-7), then press F');
+    showToast(food ? `No ${food.label.toLowerCase()} left — gather some` : 'Pick a food slot, then press F');
     return;
   }
   player.inventory[item] -= 1;
@@ -275,8 +282,27 @@ export function interact(game) {
     sfxCraft();
     return;
   }
+  const garden = nearestStructure(game.world, player.x, player.y, 'garden', 110);
+  if (garden) {
+    if (garden.growth >= 1) {
+      garden.growth = 0.3;
+      player.inventory.greens += 2;
+      game.stats.gathered += 2;
+      addPopup(game, garden.x, garden.y - 22, '+2 greens', '#b7e6a3');
+      sfxGather();
+    } else if (garden.growth <= 0) {
+      garden.growth = 0.06;
+      addPopup(game, garden.x, garden.y - 22, 'Planted', '#b7e6a3');
+      showToast('Garden planted — greens ripen with the seasons');
+      sfxCraft();
+    } else {
+      showToast(`Greens are ${Math.round(garden.growth * 100)}% grown`);
+    }
+    return;
+  }
   if (game.nearestBasket) {
-    const carrying = player.inventory.berries + player.inventory.mushrooms + player.inventory.honey + player.inventory.meals;
+    let carrying = 0;
+    for (const item of BASKET_FOODS) carrying += player.inventory[item];
     if (carrying > 0) {
       const moved = storeFoodInBasket(game);
       showToast(`Stored ${moved} food in the basket`);
@@ -337,7 +363,7 @@ export function chooseRecipe(game, recipe) {
     return;
   }
   const line = craftInHand(recipe, game);
-  if (recipe.id === 'meal') game.stats.cooked += 1;
+  if (recipe.kind === 'food') game.stats.cooked += 1;
   showToast(line);
   sfxCraft();
 }

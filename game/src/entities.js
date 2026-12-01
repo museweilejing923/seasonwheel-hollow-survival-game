@@ -1,8 +1,10 @@
-// Living things: the player and the four seasonal threats. Bees defend spring honey,
+// Living things: the player and the seasonal threats. Bees defend spring honey,
 // wasps own summer afternoons, the autumn bear comes for stored food at dusk, and winter
-// wolves test the edge of the firelight. Each threat can be fought, fenced out, or outrun.
+// wolves test the edge of the firelight. On the eighth day the Hollow Bear itself comes
+// at dusk — twice the bear, and it does not leave. Each threat can be fought, fenced
+// out, or outrun.
 
-import { ENEMY_META, PLAYER, WORLD_PX } from './config.js';
+import { ENEMY_META, PLAYER, WIN_DAYS, WORLD_PX } from './config.js';
 import { clamp, dist, randRange } from './random.js';
 import { isNight, sunlightAt } from './seasons.js';
 import { moveEntity, nearestStructure } from './world.js';
@@ -20,9 +22,10 @@ export function createPlayer(spawn) {
     health: 100,
     hunger: 88,
     warmth: 55,
-    inventory: { wood: 0, stone: 0, fiber: 0, berries: 0, mushrooms: 0, honey: 0, meals: 0 },
+    inventory: { wood: 0, stone: 0, fiber: 0, berries: 0, mushrooms: 0, honey: 0, meals: 0, greens: 0, jam: 0, stew: 0, tart: 0, feast: 0 },
     hasAxe: false,
     hasTorch: false,
+    hasCloak: false,
     sprinting: false,
     moving: false,
     walkCycle: 0,
@@ -106,6 +109,13 @@ export function scheduleThreats(state) {
     }
     return 'Wolves are circling in the dark!';
   }
+  if (state.day === WIN_DAYS && !flags.hollowBear && sunlightAt(season, t) < 0.75 && t > 30) {
+    flags.hollowBear = true;
+    const p = state.player;
+    const angle = state.rng() * Math.PI * 2;
+    spawnEnemy(state, 'hollowbear', p.x + Math.cos(angle) * 600, p.y + Math.sin(angle) * 440);
+    return 'The Hollow Bear has come for the hollow!';
+  }
   return '';
 }
 
@@ -152,7 +162,7 @@ export function swingAt(state) {
     enemy.hp -= damage;
     enemy.hitsTaken += 1;
     enemy.hitFlash = 0.18;
-    const knock = enemy.kind === 'bear' ? 8 : 34;
+    const knock = enemy.kind === 'bear' || enemy.kind === 'hollowbear' ? 8 : 34;
     moveEntity(state.world, enemy, Math.cos(angle) * knock, Math.sin(angle) * knock);
     hit.push(enemy);
   }
@@ -214,14 +224,19 @@ function updateFlyer(state, enemy, dt) {
   }
 }
 
-/** One step of bear behaviour: raid the basket or the player's food, then lumber off. */
+/**
+ * One step of bear behaviour: raid the basket or the player's food, then lumber off.
+ * The Hollow Bear raids the same way but never lumbers off: it stays until it falls
+ * or the survivor does, and it does not flinch from firelight.
+ */
 function updateBear(state, enemy, dt) {
   const player = state.player;
+  const hollow = enemy.kind === 'hollowbear';
   const basket = nearestStructure(state.world, enemy.x, enemy.y, 'basket', 4000);
   const target = basket && foodInBasket(basket) > 0 ? basket : player;
   const fire = nearestStructure(state.world, enemy.x, enemy.y, 'campfire', 170);
-  const wary = fire && fire.fuel > 0 ? 0.55 : 1;
-  if (enemy.hitsTaken >= 4 || enemy.stolen) {
+  const wary = !hollow && fire && fire.fuel > 0 ? 0.55 : 1;
+  if (!hollow && (enemy.hitsTaken >= 4 || enemy.stolen)) {
     enemy.state = 'leave';
     chasePoint(state, enemy, enemy.x + (enemy.x - player.x), enemy.y + (enemy.y - player.y), dt, 1.15);
     if (dist(enemy.x, enemy.y, player.x, player.y) > 700) enemy.hp = 0;
@@ -231,10 +246,12 @@ function updateBear(state, enemy, dt) {
   enemy.stingCooldown -= dt;
   if (target === basket && d < 44) {
     stealFromBasket(state, basket, enemy);
+    if (hollow) enemy.stolen = false;
   } else if (target === player && d < enemy.radius + player.radius + 6 && enemy.stingCooldown <= 0) {
-    enemy.stingCooldown = 1.4;
-    if (hurtPlayer(state, enemy.damage, 'the bear')) {
+    enemy.stingCooldown = hollow ? 1.1 : 1.4;
+    if (hurtPlayer(state, enemy.damage, hollow ? 'the Hollow Bear' : 'the bear')) {
       stealFromPlayer(state, enemy);
+      if (hollow) enemy.stolen = false;
       state.events.push({ type: 'bearSwipe', x: player.x, y: player.y });
     }
   }
@@ -242,13 +259,17 @@ function updateBear(state, enemy, dt) {
 
 /** Count the food items stored in a basket. */
 function foodInBasket(basket) {
-  return basket.stored.berries + basket.stored.mushrooms + basket.stored.honey + basket.stored.meals;
+  let total = 0;
+  for (const item of STEAL_ORDER) total += basket.stored[item] || 0;
+  return total;
 }
+
+const STEAL_ORDER = ['feast', 'stew', 'tart', 'jam', 'meals', 'honey', 'greens', 'berries', 'mushrooms'];
 
 /** The bear empties up to three food items from the basket and leaves. */
 function stealFromBasket(state, basket, enemy) {
   let taken = 0;
-  for (const item of ['meals', 'honey', 'berries', 'mushrooms']) {
+  for (const item of STEAL_ORDER) {
     while (basket.stored[item] > 0 && taken < 3) { basket.stored[item] -= 1; taken += 1; }
   }
   enemy.stolen = true;
@@ -258,7 +279,7 @@ function stealFromBasket(state, basket, enemy) {
 /** The bear snatches up to two food items from the player's pockets. */
 function stealFromPlayer(state, enemy) {
   let taken = 0;
-  for (const item of ['meals', 'honey', 'berries', 'mushrooms']) {
+  for (const item of STEAL_ORDER) {
     while (state.player.inventory[item] > 0 && taken < 2) { state.player.inventory[item] -= 1; taken += 1; }
   }
   if (taken > 0) enemy.stolen = true;
@@ -298,7 +319,7 @@ export function updateEnemies(state, dt) {
   for (const enemy of state.enemies) {
     if (enemy.hitFlash > 0) enemy.hitFlash -= dt;
     if (enemy.kind === 'bee' || enemy.kind === 'wasp') updateFlyer(state, enemy, dt);
-    else if (enemy.kind === 'bear') updateBear(state, enemy, dt);
+    else if (enemy.kind === 'bear' || enemy.kind === 'hollowbear') updateBear(state, enemy, dt);
     else if (enemy.kind === 'wolf') updateWolf(state, enemy, dt);
   }
   const survivors = [];

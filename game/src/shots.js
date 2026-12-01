@@ -112,6 +112,16 @@ function defend(api) {
 /** Eat when hungry or hurt, keeping two berries back for cooking when possible. */
 function eatIfHungry(api) {
   const p = api.state.player;
+  if (p.health < 34 && p.inventory.feast > 0) {
+    api.state.selectedSlot = 11;
+    api.eatSelected();
+    return;
+  }
+  if (p.health < 48 && p.inventory.stew > 0) {
+    api.state.selectedSlot = 9;
+    api.eatSelected();
+    return;
+  }
   if (p.health < 58 && p.inventory.meals > 0) {
     api.state.selectedSlot = 6;
     api.eatSelected();
@@ -159,6 +169,11 @@ function surviveStep(api) {
   if (fire && fire.fuel > 0 && dist(p.x, p.y, fire.x, fire.y) < 110
     && p.inventory.berries >= 4 && p.inventory.mushrooms >= 2 && p.inventory.meals < 2) {
     api.chooseRecipe('meal');
+  }
+  if (fire && fire.fuel > 0 && dist(p.x, p.y, fire.x, fire.y) < 110) {
+    if (p.inventory.berries >= 6 && p.inventory.honey >= 1 && p.inventory.jam < 1) api.chooseRecipe('jam');
+    else if (p.inventory.mushrooms >= 3 && p.inventory.greens >= 1 && p.inventory.stew < 1) api.chooseRecipe('stew');
+    else if (state.day >= 6 && p.inventory.jam >= 1 && p.inventory.stew >= 1 && p.inventory.tart >= 1 && p.inventory.feast < 1) api.chooseRecipe('feast');
   }
   if (p.warmth > 76) {
     if (state.shelter && state.shelter.pond) {
@@ -305,11 +320,11 @@ function fireSpot(api) {
 }
 
 /** Stand by the campfire, refuelling it first so cooking and warmth work. */
-function standByFire(api) {
+function standByFire(api, fightBack) {
   const fire = campFire(api);
   if (!fire) return;
   const spot = fireSpot(api);
-  walkTo(api, spot.x, spot.y, false);
+  walkTo(api, spot.x, spot.y, false, fightBack);
   api.refresh();
   for (let i = 0; i < 3 && fire.fuel < 90 && api.state.player.inventory.wood > 0; i += 1) {
     api.interact();
@@ -368,7 +383,17 @@ function frameCamp(api) {
   api.refresh();
 }
 
-/** The shared opening: axe and campfire first, then hut, fences and a storage basket. */
+/** Walk to the garden plot and plant or harvest it, whichever it needs. */
+function tendGarden(api) {
+  const garden = nearestStructure(api.state.world, api.state.player.x, api.state.player.y, 'garden', 5000);
+  if (!garden) return;
+  walkTo(api, garden.x + 42, garden.y + 30, false);
+  api.refresh();
+  api.interact();
+  api.refresh();
+}
+
+/** The shared opening: axe and campfire first, then hut, fences, basket and garden. */
 function buildCamp(api, withCanopy, withSail) {
   gatherUntil(api, 'tree', 'wood', 6);
   gatherUntil(api, 'rock', 'stone', 4);
@@ -386,54 +411,82 @@ function buildCamp(api, withCanopy, withSail) {
   buildAt(api, 'fence', 1, 2);
   buildAt(api, 'fence', 0, 2);
   buildAt(api, 'basket', -1, 1);
+  buildAt(api, 'garden', -2, 1);
   if (withCanopy) buildAt(api, 'canopy', 0, -2);
   if (withSail) buildAt(api, 'sail', 3, -1);
+  tendGarden(api);
   gatherUntil(api, 'bush', 'berries', 6);
   standByFire(api);
 }
 
-/** Cover scene: autumn dusk on Day 7, the bear closing on a stocked camp. */
+/**
+ * Cover scene: Day 8 at winter dusk. The camp is stocked, the feast is eaten, the
+ * cloak is on — and the Hollow Bear comes out of the golden dark toward the fire.
+ */
 function stageCover(api) {
   buildCamp(api, false, true);
   playToDay(api, 3);
   gatherUntil(api, 'shrooms', 'mushrooms', 4);
   gatherUntil(api, 'bush', 'berries', 6);
+  tendGarden(api);
   cookMeals(api, 2);
   playToDay(api, 5);
   gatherKind(api, 'hive');
   gatherUntil(api, 'bush', 'berries', 6);
   gatherUntil(api, 'tree', 'wood', 8);
   playToDay(api, 7);
-  gatherUntil(api, 'shrooms', 'mushrooms', 3);
-  gatherUntil(api, 'bush', 'berries', 5);
-  cookMeals(api, 1);
+  gatherKind(api, 'hive');
+  gatherKind(api, 'hive');
+  gatherUntil(api, 'bush', 'berries', 8);
+  gatherUntil(api, 'shrooms', 'mushrooms', 4);
+  tendGarden(api);
+  standByFire(api);
+  api.chooseRecipe('jam');
+  api.chooseRecipe('stew');
+  api.chooseRecipe('tart');
+  api.chooseRecipe('feast');
+  gatherUntil(api, 'grass', 'fiber', 5);
+  api.chooseRecipe('cloak');
   gatherUntil(api, 'tree', 'wood', 7);
-  gatherKind(api, 'bush');
-  playUntil(api, 72);
+  playToDay(api, 8);
+  tendGarden(api);
+  gatherUntil(api, 'tree', 'wood', 7);
+  standByFire(api);
+  playUntil(api, 50);
   let bear = null;
   for (let i = 0; i < 60 * 30; i += 1) {
     surviveStep(api);
-    bear = api.state.enemies.find((e) => e.kind === 'bear');
+    bear = api.state.enemies.find((e) => e.kind === 'hollowbear');
     if (bear && dist(bear.x, bear.y, api.state.player.x, api.state.player.y) < 300) break;
   }
-  const spot = fireSpot(api);
-  if (spot) walkTo(api, spot.x, spot.y, true, false);
+  const fire = campFire(api);
+  if (bear && fire) {
+    const dx = fire.x - bear.x;
+    const dy = fire.y - bear.y;
+    const len = Math.hypot(dx, dy) || 1;
+    walkTo(api, bear.x + (dx / len) * 150, bear.y + (dy / len) * 150, true, false);
+  } else if (fire) {
+    walkTo(api, fire.x - 62, fire.y + 56, true, false);
+  }
   const p = api.state.player;
-  bear = api.state.enemies.find((e) => e.kind === 'bear') || bear;
+  bear = api.state.enemies.find((e) => e.kind === 'hollowbear') || bear;
   if (bear) {
     api.intent.aimX = bear.x;
     api.intent.aimY = bear.y;
     p.facing = bear.x < p.x ? -1 : 1;
   }
-  if (p.inventory.berries > 0 && p.hunger < 92) {
+  if (p.inventory.stew > 0 && p.hunger < 94) {
+    api.state.selectedSlot = 9;
+    api.eatSelected();
+  } else if (p.inventory.berries > 0 && p.hunger < 92) {
     api.state.selectedSlot = 3;
     api.eatSelected();
   }
-  for (let i = 0; i < 6; i += 1) api.step();
+  for (let i = 0; i < 3; i += 1) api.step();
   api.refresh();
 }
 
-/** Spring scene: Day 1, rain and blossom, honey gathered, bees in pursuit. */
+/** Spring scene: Day 1, rain and blossom, garden planted, jam cooked, bees in pursuit. */
 function stageSpring(api) {
   gatherUntil(api, 'tree', 'wood', 6);
   gatherUntil(api, 'rock', 'stone', 4);
@@ -441,20 +494,31 @@ function stageSpring(api) {
   api.chooseRecipe('axe');
   buildAt(api, 'campfire', 1, 1);
   api.chooseRecipe('torch');
-  gatherUntil(api, 'tree', 'wood', 13);
-  gatherUntil(api, 'grass', 'fiber', 12);
+  gatherUntil(api, 'tree', 'wood', 16);
+  gatherUntil(api, 'grass', 'fiber', 14);
   buildAt(api, 'canopy', 0, -2);
   buildAt(api, 'hut', -2, -1);
   buildAt(api, 'basket', -1, 1);
+  buildAt(api, 'garden', -2, 1);
+  tendGarden(api);
+  gatherKind(api, 'bush', false);
   gatherKind(api, 'bush', false);
   gatherKind(api, 'hive', false);
+  standByFire(api, false);
+  api.chooseRecipe('jam');
   const spot = fireSpot(api);
   if (spot) walkTo(api, spot.x, spot.y, true, false);
-  for (let i = 0; i < 60 * 8; i += 1) {
+  for (let i = 0; i < 46; i += 1) {
+    steerAvoid(api, api.state.player.x - 320, api.state.player.y + 30, true);
+    api.step();
+  }
+  standStill(api);
+  for (let i = 0; i < 60 * 6; i += 1) {
     standStill(api);
     api.step();
     const bees = api.state.enemies.filter((e) => e.kind === 'bee');
-    if (bees.length > 0 && bees.every((b) => dist(b.x, b.y, api.state.player.x, api.state.player.y) < 340)) break;
+    const nearest = bees.reduce((m, b) => Math.min(m, dist(b.x, b.y, api.state.player.x, api.state.player.y)), Infinity);
+    if (bees.length >= 2 && nearest < 230) break;
   }
   const p = api.state.player;
   const bee = api.state.enemies.find((e) => e.kind === 'bee');
@@ -467,17 +531,18 @@ function stageSpring(api) {
     api.state.selectedSlot = 3;
     api.eatSelected();
   }
-  for (let i = 0; i < 6; i += 1) api.step();
+  for (let i = 0; i < 3; i += 1) api.step();
   api.refresh();
 }
 
-/** Summer scene: Day 2 midday at the pond, shade sail up, wasps hunting. */
+/** Summer scene: Day 2 midday at the pond, garden greens in hand, wasps hunting. */
 function stageSummer(api) {
   buildCamp(api, false, true);
   playToDay(api, 2);
+  tendGarden(api);
   gatherUntil(api, 'bush', 'berries', 6);
-  gatherUntil(api, 'grass', 'fiber', 7);
-  gatherUntil(api, 'tree', 'wood', 8);
+  gatherUntil(api, 'grass', 'fiber', 10);
+  gatherUntil(api, 'tree', 'wood', 12);
   const shore = pondShore(api);
   walkTo(api, shore.x, shore.y, true);
   const tx = Math.floor(shore.x / TILE);
@@ -485,11 +550,21 @@ function stageSummer(api) {
   buildAtTile(api, 'sail', tx + 1, ty);
   buildAtTile(api, 'fence', tx + 2, ty + 1);
   buildAtTile(api, 'basket', tx + 3, ty + 1);
-  playUntil(api, 68);
-  for (let i = 0; i < 60 * 10; i += 1) {
-    surviveStep(api);
+  buildAtTile(api, 'garden', tx + 1, ty + 1);
+  const pondGarden = nearestStructure(api.state.world, shore.x, shore.y, 'garden', 400);
+  if (pondGarden) {
+    walkTo(api, pondGarden.x + 42, pondGarden.y + 30, false);
+    api.refresh();
+    api.interact();
+    api.refresh();
+  }
+  playUntil(api, 66);
+  for (let i = 0; i < 60 * 8; i += 1) {
+    standStill(api);
+    api.step();
+    eatIfHungry(api);
     const wasp = api.state.enemies.find((e) => e.kind === 'wasp');
-    if (wasp && dist(wasp.x, wasp.y, api.state.player.x, api.state.player.y) < 380) break;
+    if (wasp && dist(wasp.x, wasp.y, api.state.player.x, api.state.player.y) < 300) break;
   }
   gatherUntil(api, 'bush', 'berries', 4);
   gatherKind(api, 'shrooms');
@@ -507,17 +582,22 @@ function stageSummer(api) {
     api.state.selectedSlot = 3;
     api.eatSelected();
   }
-  for (let i = 0; i < 8; i += 1) api.step();
+  for (let i = 0; i < 6; i += 1) api.step();
   api.refresh();
 }
 
-/** Winter scene: Day 4 night, wolves at the firelight edge, insulated hut behind. */
+/** Winter scene: Day 4 night, wolves at the firelight edge, cloak on, hut insulated. */
 function stageWinter(api) {
   buildCamp(api, false, false);
   playToDay(api, 3);
-  gatherUntil(api, 'shrooms', 'mushrooms', 3);
+  gatherUntil(api, 'shrooms', 'mushrooms', 4);
   gatherUntil(api, 'bush', 'berries', 5);
+  tendGarden(api);
   cookMeals(api, 2);
+  standByFire(api);
+  api.chooseRecipe('stew');
+  gatherUntil(api, 'grass', 'fiber', 9);
+  api.chooseRecipe('cloak');
   gatherUntil(api, 'tree', 'wood', 9);
   gatherUntil(api, 'grass', 'fiber', 6);
   gatherUntil(api, 'rock', 'stone', 4);
@@ -529,13 +609,38 @@ function stageWinter(api) {
   gatherUntil(api, 'tree', 'wood', 7);
   standByFire(api);
   tendFire(api);
-  playUntil(api, DAY_SECONDS * 0.66);
-  for (let i = 0; i < 60 * 16; i += 1) {
-    surviveStep(api);
-    const wolves = api.state.enemies.filter((e) => e.kind === 'wolf');
-    if (wolves.length > 0 && wolves.every((w) => dist(w.x, w.y, api.state.player.x, api.state.player.y) < 440)) break;
+  playUntil(api, DAY_SECONDS * 0.5);
+  for (let i = 0; i < 60 * 20; i += 1) {
+    standStill(api);
+    api.step();
+    eatIfHungry(api);
+    if (api.state.enemies.some((e) => e.kind === 'wolf')) break;
   }
-  frameCamp(api);
+  const p = api.state.player;
+  let wolf = null;
+  let best = Infinity;
+  for (const enemy of api.state.enemies) {
+    if (enemy.kind !== 'wolf') continue;
+    const d = dist(enemy.x, enemy.y, p.x, p.y);
+    if (d < best) { best = d; wolf = enemy; }
+  }
+  if (wolf) {
+    for (let i = 0; i < 60 * 9; i += 1) {
+      if (dist(wolf.x, wolf.y, p.x, p.y) < 205) break;
+      steerAvoid(api, wolf.x, wolf.y, false);
+      api.step();
+    }
+    standStill(api);
+    api.intent.aimX = wolf.x;
+    api.intent.aimY = wolf.y;
+    p.facing = wolf.x < p.x ? -1 : 1;
+  }
+  if (p.inventory.meals > 0 && p.hunger < 92) {
+    api.state.selectedSlot = 6;
+    api.eatSelected();
+  }
+  for (let i = 0; i < 4; i += 1) api.step();
+  api.refresh();
 }
 
 export { buildCamp, cookMeals, frameCamp, gatherUntil, playToDay, stageCover, stageSpring, stageSummer, stageWinter, surviveStep };

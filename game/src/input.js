@@ -42,7 +42,10 @@ export function bindInput(canvas, intent, actions, toWorld) {
     if (key === 'escape') actions.push('escape');
     if (key === 'p') actions.push('pause');
     if (key === 'm') actions.push('mute');
-    if (key >= '1' && key <= '7') actions.push(`select:${Number(key) - 1}`);
+    if (key >= '1' && key <= '9') actions.push(`select:${Number(key) - 1}`);
+    else if (key === '0') actions.push('select:9');
+    else if (key === '-') actions.push('select:10');
+    else if (key === '=') actions.push('select:11');
   });
 
   window.addEventListener('keyup', (event) => {

@@ -15,7 +15,7 @@ export const DAY_SECONDS = 150;
 export const WIN_DAYS = 8;
 
 export const PLAYER = {
-  radius: 15,
+  radius: 17,
   speed: 215,
   sprintSpeed: 305,
   gatherRange: 78,
@@ -47,9 +47,14 @@ export const FOODS = {
   mushrooms: { hunger: 9, health: 0, label: 'Raw mushrooms', risky: true },
   honey: { hunger: 24, health: 7, label: 'Honey' },
   meals: { hunger: 46, health: 16, label: 'Cooked meal' },
+  greens: { hunger: 12, health: 3, label: 'Garden greens' },
+  jam: { hunger: 30, health: 8, label: 'Berry jam' },
+  stew: { hunger: 52, health: 20, label: 'Mushroom stew' },
+  tart: { hunger: 38, health: 12, label: 'Berry tart' },
+  feast: { hunger: 82, health: 34, label: 'Hollow feast' },
 };
 
-export const ITEM_ORDER = ['wood', 'stone', 'fiber', 'berries', 'mushrooms', 'honey', 'meals'];
+export const ITEM_ORDER = ['wood', 'stone', 'fiber', 'berries', 'mushrooms', 'honey', 'meals', 'greens', 'jam', 'stew', 'tart', 'feast'];
 
 export const ITEM_META = {
   wood: { icon: '🪵', name: 'Wood' },
@@ -59,6 +64,11 @@ export const ITEM_META = {
   mushrooms: { icon: '🍄', name: 'Mushroom' },
   honey: { icon: '🍯', name: 'Honey' },
   meals: { icon: '🍲', name: 'Meal' },
+  greens: { icon: '🥬', name: 'Greens' },
+  jam: { icon: '🫙', name: 'Jam' },
+  stew: { icon: '🍜', name: 'Stew' },
+  tart: { icon: '🥧', name: 'Tart' },
+  feast: { icon: '🍽️', name: 'Feast' },
 };
 
 export const NODE_META = {
@@ -75,6 +85,7 @@ export const ENEMY_META = {
   wasp: { hp: 2, speed: 176, damage: 6, radius: 11, label: 'Wasp' },
   bear: { hp: 14, speed: 122, damage: 11, radius: 26, label: 'Bear' },
   wolf: { hp: 4, speed: 188, damage: 8, radius: 16, label: 'Wolf' },
+  hollowbear: { hp: 36, speed: 134, damage: 16, radius: 34, label: 'Hollow Bear' },
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

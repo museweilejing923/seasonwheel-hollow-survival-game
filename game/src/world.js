@@ -138,7 +138,7 @@ export function isWalkable(world, x, y, radius) {
     if (dist(x, y, node.x, node.y) < radius + 13) return false;
   }
   for (const s of world.structures) {
-    if (s.kind === 'campfire' || s.kind === 'basket') continue;
+    if (s.kind === 'campfire' || s.kind === 'basket' || s.kind === 'garden') continue;
     if (dist(x, y, s.x, s.y) < radius + (s.kind === 'fence' ? 15 : 24)) return false;
   }
   return true;
@@ -245,7 +245,8 @@ export function placeStructure(world, kind, tx, ty) {
     hp: kind === 'fence' ? 30 : 999,
     fuel: kind === 'campfire' ? 200 : 0,
     insulated: false,
-    stored: { berries: 0, mushrooms: 0, honey: 0, meals: 0 },
+    growth: 0,
+    stored: { berries: 0, mushrooms: 0, honey: 0, meals: 0, greens: 0, jam: 0, stew: 0, tart: 0, feast: 0 },
     bornAt: 0,
   };
   world.structures.push(structure);
@@ -297,4 +298,19 @@ export function lightRadiusAt(world, player) {
   }
   if (player.hasTorch) radius = Math.max(radius, VITALS.torchRadius);
   return radius;
+}
+
+const GARDEN_GROWTH = { spring: 1.6, summer: 1.25, autumn: 0.8, winter: 0.25 };
+
+/**
+ * Advance every planted garden plot toward ripe: a full crop takes about 70 seconds
+ * of spring growth, longer in colder seasons. Unplanted plots (growth 0) stay bare
+ * until the player plants them with E.
+ */
+export function growGardens(world, season, dt) {
+  const rate = (GARDEN_GROWTH[season.id] ?? 1) / 70;
+  for (const s of world.structures) {
+    if (s.kind !== 'garden' || s.growth <= 0 || s.growth >= 1) continue;
+    s.growth = Math.min(1, s.growth + rate * dt);
+  }
 }

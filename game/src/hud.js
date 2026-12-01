@@ -12,15 +12,16 @@ let bannerTimer = 0;
 let toastTimer = 0;
 let craftButtons = new Map();
 
-/** Build the eight inventory slots once; refreshHud keeps their counts current. */
+/** Build the twelve inventory slots once; refreshHud keeps their counts current. */
 export function buildHotbar(onSelect) {
   const hotbar = el('hotbar');
   hotbar.innerHTML = '';
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
   ITEM_ORDER.forEach((item, index) => {
     const slot = document.createElement('div');
     slot.className = 'slot';
     slot.id = `slot-${item}`;
-    slot.innerHTML = `<span class="slot-key">${index + 1}</span><div class="slot-icon">${ITEM_META[item].icon}</div><div class="slot-name">${ITEM_META[item].name}</div><div class="slot-count">0</div>`;
+    slot.innerHTML = `<span class="slot-key">${keys[index] || ''}</span><div class="slot-icon">${ITEM_META[item].icon}</div><div class="slot-name">${ITEM_META[item].name}</div><div class="slot-count">0</div>`;
     slot.addEventListener('click', () => onSelect(index));
     hotbar.appendChild(slot);
   });
@@ -169,7 +170,7 @@ export function drawMinimap(state) {
   }
   for (const enemy of state.enemies) {
     ctx.fillStyle = '#ff5d4d';
-    ctx.beginPath(); ctx.arc(enemy.x / TILE * sx, enemy.y / TILE * sy, enemy.kind === 'bear' ? 3.4 : 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(enemy.x / TILE * sx, enemy.y / TILE * sy, enemy.kind === 'hollowbear' ? 4.4 : enemy.kind === 'bear' ? 3.4 : 2.2, 0, Math.PI * 2); ctx.fill();
   }
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#2a1a08';
