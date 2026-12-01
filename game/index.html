@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seasonwheel Hollow — a survival game where the year turns every day</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="frame">
+  <canvas id="game" width="1280" height="720" aria-label="Seasonwheel Hollow: survive spring rain, summer heat, autumn bears and winter wolves, one season per day"></canvas>
+
+  <div id="vitals" class="panel" aria-label="Survival readouts">
+    <div class="vital" id="vital-health">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.6 2.2 5 5.6 5c2 0 3.4 1.1 4.4 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.2 3.6 3.6 6.7C19.5 16.4 12 21 12 21z" fill="currentColor" transform="scale(0.92) translate(1 0)"/></svg>
+      <span class="vital-name">Health</span>
+      <span class="bar"><span class="fill" id="health-fill"></span></span>
+      <span class="vital-num" id="health-num">100</span>
+    </div>
+    <div class="vital" id="vital-hunger">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.5a5.2 5.2 0 0 1 5 5.2c0 2.9-2.4 5.3-5.3 5.3-.7 0-1.4-.1-2-.4L8 19a2.1 2.1 0 1 1-3-3l5.4-5.2a5.3 5.3 0 0 1 5.1-7.3z" fill="currentColor"/></svg>
+      <span class="vital-name">Hunger</span>
+      <span class="bar"><span class="fill" id="hunger-fill"></span></span>
+      <span class="vital-num" id="hunger-num">100</span>
+    </div>
+    <div class="vital" id="vital-warmth">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a2.5 2.5 0 0 1 2.5 2.5v9.1a4.6 4.6 0 1 1-5 0V5A2.5 2.5 0 0 1 12 2.5zm0 3a.8.8 0 0 0-.8.8v8.9a3 3 0 1 0 1.6 0V6.3a.8.8 0 0 0-.8-.8z" fill="currentColor"/></svg>
+      <span class="vital-name">Warmth</span>
+      <span class="bar warmth"><span class="comfort"></span><span class="fill" id="warmth-fill"></span></span>
+      <span class="vital-num" id="warmth-num">55</span>
+    </div>
+    <div id="gear-row">
+      <span class="gear" id="gear-axe">Stone axe: —</span>
+      <span class="gear" id="gear-torch">Torch: —</span>
+    </div>
+  </div>
+
+  <div id="seasonbar" class="panel" aria-label="Day and season">
+    <div id="day-line"><span id="day-num">Day 1</span><span id="season-name">Spring</span><span id="clock">Morning</span></div>
+    <div id="season-wheel" role="img" aria-label="Season wheel: spring, summer, autumn, winter">
+      <span class="season-chip" data-season="spring">🌸 Spring</span>
+      <span class="season-chip" data-season="summer">☀ Summer</span>
+      <span class="season-chip" data-season="autumn">🍂 Autumn</span>
+      <span class="season-chip" data-season="winter">❄ Winter</span>
+    </div>
+    <div id="forecast">Tomorrow: Summer — fill up on berries</div>
+  </div>
+
+  <div id="rightbar">
+    <canvas id="minimap" width="168" height="108" aria-label="Minimap"></canvas>
+    <div id="objective" class="panel">Survive 8 days — two full turns of the wheel.</div>
+  </div>
+
+  <div id="banner" aria-live="polite"></div>
+  <div id="toast" aria-live="polite"></div>
+
+  <div id="hotbar" class="panel" aria-label="Inventory"></div>
+
+  <div id="controls-hint" class="panel">
+    <span><b>WASD</b> move</span><span><b>Shift</b> run</span><span><b>E / Click</b> gather</span><span><b>Space</b> swing</span><span><b>F</b> eat</span><span><b>C</b> craft &amp; build</span><span><b>Esc</b> pause</span>
+  </div>
+
+  <div id="craft-panel" class="panel" aria-label="Craft and build">
+    <div id="craft-head">
+      <span>Craft &amp; Build</span>
+      <button id="craft-close" type="button">Close</button>
+    </div>
+    <div id="craft-list"></div>
+    <div id="craft-note">Pick a build, then click the ground to place it. Fences block beasts.</div>
+  </div>
+  <button id="craft-toggle" type="button">🔨 Craft &amp; Build <span class="key">C</span></button>
+  <button id="mute-toggle" type="button" aria-label="Toggle sound">🔊</button>
+
+  <div id="build-hint" class="panel">Placing: <b id="build-name"></b> — click to build, right-click or Esc to cancel</div>
+
+  <div id="title-screen" class="screen">
+    <div class="screen-card">
+      <div class="title-kicker">A survival game where the year turns every day</div>
+      <h1>Seasonwheel Hollow</h1>
+      <p class="title-lede">Each dawn brings a new season. Spring rain and bee swarms, summer heat and wasps, autumn bears that steal your food, winter nights of wolves. Gather by day, build for tomorrow's season, and survive <b>8 days</b> — two full turns of the wheel.</p>
+      <div class="season-cards">
+        <div class="season-card spring"><b>🌸 Spring</b><span>Rain chills you. Bees guard the honey. Berries are everywhere.</span></div>
+        <div class="season-card summer"><b>☀ Summer</b><span>Midday heat drains you. Drink at the pond. Wasps roam.</span></div>
+        <div class="season-card autumn"><b>🍂 Autumn</b><span>Mushrooms ripen. At dusk a bear comes for your food stores.</span></div>
+        <div class="season-card winter"><b>❄ Winter</b><span>Cold bites fast. Wolves circle your firelight after dark.</span></div>
+      </div>
+      <button id="start-button" type="button">Start Day 1 — Spring</button>
+      <p class="title-controls">WASD move · Shift run · E or click to gather · Space to swing · F to eat · C to craft &amp; build</p>
+    </div>
+  </div>
+
+  <div id="pause-screen" class="screen hidden">
+    <div class="screen-card small">
+      <h2>Paused</h2>
+      <p id="pause-stats"></p>
+      <button id="resume-button" type="button">Resume</button>
+      <button id="restart-button" type="button" class="ghost">Restart from Day 1</button>
+    </div>
+  </div>
+
+  <div id="over-screen" class="screen hidden">
+    <div class="screen-card small">
+      <h2 id="over-title">The wheel turns without you</h2>
+      <p id="over-stats"></p>
+      <button id="again-button" type="button">Try again</button>
+    </div>
+  </div>
+
+  <div id="win-screen" class="screen hidden">
+    <div class="screen-card small">
+      <h2>Two full years survived!</h2>
+      <p id="win-stats"></p>
+      <button id="endless-button" type="button">Keep surviving (endless)</button>
+      <button id="win-restart-button" type="button" class="ghost">Restart from Day 1</button>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
