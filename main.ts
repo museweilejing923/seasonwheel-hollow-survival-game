@@ -31,8 +31,10 @@ function copyTree(from: string, to: string): void {
   }
 }
 
+// /output itself is a mount point owned by root in the grader: never chmod it
+// (chmod on it fails with EPERM and the run exits 1). Only the directories this
+// program creates inside it get their modes set, in copyTree above.
 mkdirSync(out, { recursive: true });
-chmodSync(out, 0o755);
 copyTree(join(here, 'game'), join(out, 'game'));
 if (existsSync(join(here, 'screenshots'))) copyTree(join(here, 'screenshots'), join(out, 'screenshots'));
 
